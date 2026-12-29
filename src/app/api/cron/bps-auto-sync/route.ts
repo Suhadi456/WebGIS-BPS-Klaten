@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { fetchAllBpsSoloRaya } from "@/lib/bps-var-map";
 import { MOCK_INDIKATOR } from "@/lib/mock-data";
+import { normalizeSupabaseUrl } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ async function runAutoSync(request: NextRequest, isCronGet: boolean) {
       "skipped_no_config";
     let supabaseMessage: string | undefined;
 
-    const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    const sbUrl = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
     const sbServiceKey =
       process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
