@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 260 260" fill="none">
+  <defs>
+    <!-- Regal Wayang Gunungan (Kayon) with delicate translucent tint + monoline filigree -->
+    <g id="gunungan-lg">
+      <path
+        d="M0 -74 C-8 -56 -16 -47 -25 -38 C-19 -36 -18 -31 -22 -26 C-34 -17 -43 -3 -46 13 C-50 31 -41 50 -28 59 C-23 63 -18 61 -14 55 L-12 66 H-3 V53 H3 V66 H12 L14 55 C18 61 23 63 28 59 C41 50 50 31 46 13 C43 -3 34 -17 22 -26 C18 -31 19 -36 25 -38 C16 -47 8 -56 0 -74 Z"
+        fill="#0F3D6E"
+        fill-opacity="0.04"
+      />
+      <path d="M0 -74 C-4 -65 -4 -58 0 -52 C4 -58 4 -65 0 -74 Z"/>
+      <path d="M-2.5 50 V-40 M2.5 50 V-40"/>
+      <path d="M-2.5 -30 C-12 -37 -19 -31 -16 -22 C-12 -17 -7 -20 -2.5 -19"/>
+      <path d="M2.5 -30 C12 -37 19 -31 16 -22 C12 -17 7 -20 2.5 -19"/>
+      <path d="M-2.5 -10 C-20 -21 -36 -7 -32 11 C-29 22 -18 25 -12 18 C-9 12 -14 5 -19 9"/>
+      <path d="M2.5 -10 C20 -21 36 -7 32 11 C29 22 18 25 12 18 C9 12 14 5 19 9"/>
+      <path d="M-2.5 16 C-16 12 -34 23 -30 39 C-27 48 -16 50 -10 41"/>
+      <path d="M2.5 16 C16 12 34 23 30 39 C27 48 16 50 10 41"/>
+      <path d="M-19 52 C-12 39 -5 39 0 48 C5 39 12 39 19 52 C10 56 -10 56 -19 52 Z"/>
+      <circle cx="0" cy="-42" r="2.2"/>
+    </g>
+
+    <!-- Batik Kawung 4-Petal Medallion -->
+    <g id="kawung">
+      <ellipse cx="0" cy="-14" rx="6.8" ry="11.5" fill="#9A6B2F" fill-opacity="0.045"/>
+      <ellipse cx="0" cy="14" rx="6.8" ry="11.5" fill="#9A6B2F" fill-opacity="0.045"/>
+      <ellipse cx="-14" cy="0" rx="11.5" ry="6.8" fill="#9A6B2F" fill-opacity="0.045"/>
+      <ellipse cx="14" cy="0" rx="11.5" ry="6.8" fill="#9A6B2F" fill-opacity="0.045"/>
+      <circle cx="0" cy="0" r="3.2"/>
+      <circle cx="0" cy="-14" r="1.4"/>
+      <circle cx="0" cy="14" r="1.4"/>
+      <circle cx="-14" cy="0" r="1.4"/>
+      <circle cx="14" cy="0" r="1.4"/>
+    </g>
+
+    <!-- Delicate Batik Sulur & Cecek Accent -->
+    <g id="batik-floral">
+      <path d="M-14 0 C-9 -9 9 -9 14 0 C9 9 -9 9 -14 0 Z"/>
+      <circle cx="0" cy="0" r="2.4"/>
+      <circle cx="-18" cy="-8" r="1.5"/>
+      <circle cx="18" cy="8" r="1.5"/>
+      <circle cx="-18" cy="8" r="1.5"/>
+      <circle cx="18" cy="-8" r="1.5"/>
+    </g>
+  </defs>
+
+  <!-- Primary Wayang Gunungan Motif (Center + 4 Seamless Staggered Corners) -->
+  <g stroke="#1E3A5F" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.22">
+    <use href="#gunungan-lg" transform="translate(130 132) scale(0.92)"/>
+    <use href="#gunungan-lg" transform="translate(0 0) scale(0.68)"/>
+    <use href="#gunungan-lg" transform="translate(260 0) scale(0.68)"/>
+    <use href="#gunungan-lg" transform="translate(0 260) scale(0.68)"/>
+    <use href="#gunungan-lg" transform="translate(260 260) scale(0.68)"/>
+  </g>
+
+  <!-- Batik Kawung & Isen-Isen Filling Inter-Gunungan Diamonds (Zero Empty Voids) -->
+  <g stroke="#855828" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" opacity="0.19">
+    <use href="#kawung" transform="translate(130 0) scale(0.92)"/>
+    <use href="#kawung" transform="translate(130 260) scale(0.92)"/>
+    <use href="#kawung" transform="translate(0 130) scale(0.92)"/>
+    <use href="#kawung" transform="translate(260 130) scale(0.92)"/>
+
+    <use href="#batik-floral" transform="translate(65 65) rotate(-30) scale(0.82)"/>
+    <use href="#batik-floral" transform="translate(195 65) rotate(30) scale(0.82)"/>
+    <use href="#batik-floral" transform="translate(65 195) rotate(30) scale(0.82)"/>
+    <use href="#batik-floral" transform="translate(195 195) rotate(-30) scale(0.82)"/>
+  </g>
+</svg>

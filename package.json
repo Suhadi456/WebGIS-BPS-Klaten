@@ -1,0 +1,43 @@
+{
+  "name": "webgis-bps-klaten",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebGIS Pemetaan Ekonomi Klaten & Indikator Strategis Solo Raya — BPS Kabupaten Klaten (Bagian IPDS)",
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "dev:webpack": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.6.1",
+    "@supabase/supabase-js": "^2.49.4",
+    "@turf/turf": "^7.5.1",
+    "@types/leaflet.markercluster": "^1.5.6",
+    "framer-motion": "^15.0.3",
+    "leaflet": "^1.9.4",
+    "leaflet.heat": "^1.0.1",
+    "leaflet.markercluster": "^2.0.0",
+    "lucide-react": "^0.503.0",
+    "next": "^15.3.1",
+    "papaparse": "^5.5.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-leaflet": "^5.0.0",
+    "recharts": "^2.15.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.4",
+    "@types/leaflet": "^1.9.17",
+    "@types/node": "^22.15.0",
+    "@types/papaparse": "^5.3.16",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "eslint": "^9.25.0",
+    "eslint-config-next": "^15.3.1",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^4.1.4",
+    "typescript": "^5.8.3"
+  }
+}

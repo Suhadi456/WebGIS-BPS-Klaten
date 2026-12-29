@@ -1,0 +1,353 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+
+:root {
+  --bg-paper: #f3f0e8;
+  --bg-surface: #ffffff;
+  --bg-ink: #071320;
+  --text-ink: #0b1626;
+  /* Official BPS Tri-Color + Semantic Palette */
+  --bps-blue: #005baa;
+  --bps-navy: #0f3d6e;
+  --bps-green: #68b92e;
+  --bps-orange: #f7941d;
+  --semantic-pos: #16a34a;
+  --semantic-neg: #dc2626;
+  --font-display: var(--font-display-next), "Bricolage Grotesque", system-ui, sans-serif;
+  --font-tech: var(--font-tech-next), "Space Grotesk", ui-monospace, monospace;
+  --font-sans: var(--font-sans-next), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-mono-next), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-paper);
+  color: var(--text-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--bg-paper);
+  color: var(--text-ink);
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.035em;
+}
+
+.font-tech {
+  font-family: var(--font-tech);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   KLATEN HERITAGE BACKGROUNDS — WAYANG GUNUNGAN & BATIK KAWUNG
+   ============================================================================ */
+.canvas-paper {
+  background-color: #f3efe6;
+  background-image:
+    url("/patterns/klaten-light.svg"),
+    radial-gradient(
+      ellipse 70% 42% at 88% 10%,
+      rgba(0, 91, 170, 0.055),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 42% at 12% 90%,
+      rgba(154, 107, 47, 0.06),
+      transparent 70%
+    );
+  background-size: 260px 260px, 100% 100%, 100% 100%;
+  background-position: top center, center, center;
+  background-repeat: repeat, no-repeat, no-repeat;
+}
+
+.canvas-ink {
+  background-color: #071320;
+  color: #f8fafc;
+  background-image:
+    url("/patterns/klaten-dark.svg"),
+    radial-gradient(
+      ellipse 55% 45% at 14% 18%,
+      rgba(0, 91, 170, 0.22),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 45% 45% at 88% 82%,
+      rgba(154, 107, 47, 0.16),
+      transparent 65%
+    ),
+    linear-gradient(165deg, #06101c 0%, #0b1c2e 55%, #06111e 100%);
+  background-size: 260px 260px, 100% 100%, 100% 100%, 100% 100%;
+  background-position: top center, center, center, center;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+}
+
+/* Signature Chamfered Diagonal Corners (personal_web style) */
+.clip-chamfer-lg {
+  clip-path: polygon(
+    18px 0,
+    100% 0,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    0 100%,
+    0 18px
+  );
+}
+
+.clip-chamfer-md {
+  clip-path: polygon(
+    12px 0,
+    100% 0,
+    100% calc(100% - 12px),
+    calc(100% - 12px) 100%,
+    0 100%,
+    0 12px
+  );
+}
+
+.clip-chamfer-btn {
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
+}
+
+/* HUD Viewfinder Corner Brackets ⌜ ⌝ ⌞ ⌟ (personal_web signature) */
+.hud-frame {
+  position: relative;
+}
+
+.hud-frame::before,
+.hud-frame::after,
+.hud-corners::before,
+.hud-corners::after {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+
+.hud-frame::before {
+  top: 0;
+  left: 0;
+  border-top: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  opacity: 0.45;
+}
+
+.hud-frame::after {
+  top: 0;
+  right: 0;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  opacity: 0.45;
+}
+
+.hud-corners::before {
+  bottom: 0;
+  left: 0;
+  border-bottom: 2px solid currentColor;
+  border-left: 2px solid currentColor;
+  opacity: 0.45;
+}
+
+.hud-corners::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  opacity: 0.45;
+}
+
+.hud-frame:hover::before {
+  transform: translate(-2px, -2px);
+  opacity: 0.95;
+}
+.hud-frame:hover::after {
+  transform: translate(2px, -2px);
+  opacity: 0.95;
+}
+.hud-frame:hover .hud-corners::before {
+  transform: translate(-2px, 2px);
+  opacity: 0.95;
+}
+.hud-frame:hover .hud-corners::after {
+  transform: translate(2px, 2px);
+  opacity: 0.95;
+}
+
+/* Precision HUD Slow Spin */
+@keyframes slowSpinCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: slowSpinCW 56s linear infinite;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+/* ============================================================================
+   LEAFLET + PROJECT_GPS STYLE PINS, CLUSTERS & POPUPS
+   ============================================================================ */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+  background-color: #e2e8f0;
+}
+
+.leaflet-container path.leaflet-interactive:focus {
+  outline: none;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 18px 40px -10px rgba(7, 19, 32, 0.28);
+  border: 1px solid #cbd5e1;
+  padding: 0;
+  overflow: hidden;
+}
+
+.leaflet-popup-content {
+  margin: 0;
+  min-width: 245px;
+}
+
+.leaflet-popup-close-button {
+  top: 8px !important;
+  right: 8px !important;
+  color: #64748b !important;
+  font-size: 18px !important;
+}
+
+.leaflet-tooltip {
+  border-radius: 10px;
+  border: 1px solid rgba(0, 91, 170, 0.2);
+  box-shadow: 0 12px 28px rgba(7, 19, 32, 0.16);
+  padding: 8px 11px;
+  font-size: 12px;
+  background-color: rgba(255, 255, 255, 0.97);
+}
+
+.region-map-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+/* project_gps Crisp Circular Code Markers */
+.gps-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 3px 9px rgba(7, 19, 32, 0.36);
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: -0.03em;
+  transition: transform 160ms ease;
+}
+
+.gps-pin:hover {
+  transform: scale(1.14);
+}
+
+.gps-pin.pw {
+  background: #16a34a;
+}
+.gps-pin.ps {
+  background: #005baa;
+}
+.gps-pin.um {
+  background: #ea580c;
+}
+
+.gps-user-pin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #005baa;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 5px rgba(0, 91, 170, 0.28);
+}
+
+/* Custom BPS Marker Cluster Badges */
+.marker-cluster-small,
+.marker-cluster-medium,
+.marker-cluster-large {
+  background-color: rgba(0, 91, 170, 0.22) !important;
+}
+.marker-cluster-small div,
+.marker-cluster-medium div,
+.marker-cluster-large div {
+  background-color: #005baa !important;
+  color: #ffffff !important;
+  font-family: var(--font-mono) !important;
+  font-weight: 700 !important;
+  font-size: 12px !important;
+}
+
+/* ============================================================================
+   PRINT LAYOUT — CLEAN EXECUTIVE REPORT A4 PDF
+   ============================================================================ */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #081421 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  #executive-report-sheet {
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+}
