@@ -5,10 +5,8 @@ import Navbar from "./Navbar";
 import Footer from "./Footer";
 
 export default function AppShellChrome({
-  dbReady,
   children,
 }: {
-  dbReady: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -21,7 +19,7 @@ export default function AppShellChrome({
 
   return (
     <>
-      <Navbar dbReady={dbReady} />
+      <Navbar />
       <main className="flex-1 w-full">{children}</main>
       <Footer />
     </>

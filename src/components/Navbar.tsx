@@ -6,10 +6,6 @@ import { useEffect, useState } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 
-interface NavbarProps {
-  dbReady: boolean;
-}
-
 const NAV_ITEMS = [
   { href: "/", label: "Beranda" },
   { href: "/peta-klaten", label: "Peta 26 Kecamatan" },
@@ -17,7 +13,7 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Admin IPDS" },
 ];
 
-export default function Navbar({ dbReady }: NavbarProps) {
+export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [hoveredHref, setHoveredHref] = useState<string | null>(null);
@@ -50,6 +46,9 @@ export default function Navbar({ dbReady }: NavbarProps) {
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
+    if (href === "/admin") {
+      return pathname.startsWith("/admin") || pathname.startsWith("/login");
+    }
     return pathname.startsWith(href);
   };
 
@@ -148,24 +147,8 @@ export default function Navbar({ dbReady }: NavbarProps) {
             })}
           </nav>
 
-          {/* Status Indicator + WebGIS Direct CTA */}
+          {/* WebGIS Direct CTA + Mobile Toggle */}
           <div className="flex items-center gap-2">
-            <span
-              title={
-                dbReady
-                  ? "Terhubung ke Neon PostgreSQL"
-                  : "Mode Demo Lokal & Auto-Sync Web API BPS"
-              }
-              className="hidden xl:inline-flex items-center gap-1.5 font-tech text-[11px] font-semibold text-slate-500 px-2"
-            >
-              <span
-                className={`size-2 rounded-full ${
-                  dbReady ? "bg-[#0D9488]" : "bg-[#0284C7]"
-                }`}
-              />
-              {dbReady ? "NEON LIVE" : "BPS 3310"}
-            </span>
-
             <Link
               href="/peta-klaten"
               prefetch

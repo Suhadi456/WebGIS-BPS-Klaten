@@ -9,7 +9,6 @@ import {
   ArrowRight,
   AlertCircle,
   Database,
-  ShieldCheck,
 } from "lucide-react";
 import SectionKlatenHud from "@/components/SectionKlatenHud";
 
@@ -116,7 +115,7 @@ export default function LoginPage() {
 
       if (!res.ok || !data.ok) {
         setErrorMsg(
-          data.error ?? "Mode Demo Lokal tidak tersedia saat Neon aktif."
+          data.error ?? "Mode Demo Lokal tidak tersedia saat database aktif."
         );
         return;
       }
@@ -176,7 +175,7 @@ export default function LoginPage() {
                   Mode Demo Lokal Aktif
                 </div>
                 <p className="leading-relaxed">
-                  Koneksi Neon PostgreSQL belum aktif karena variabel{" "}
+                  Koneksi database server belum aktif karena variabel{" "}
                   <code className="font-mono text-[11px] bg-amber-100 px-1 py-0.5 rounded">
                     DATABASE_URL
                   </code>{" "}
@@ -203,14 +202,6 @@ export default function LoginPage() {
             </div>
           ) : (
             <form onSubmit={handleNeonLogin} className="space-y-4">
-              <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs text-teal-900 flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#0D9488] shrink-0" />
-                <span>
-                  Terhubung ke <strong>Neon Live</strong> · Autentikasi sesi JWT
-                  Cookie (HttpOnly) aktif.
-                </span>
-              </div>
-
               {status.missingEnv.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
                   Perhatian: variabel server belum lengkap:{" "}

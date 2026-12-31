@@ -33,7 +33,7 @@ export default function DataModeBanner({
           <code className="font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded text-slate-700">
             DATABASE_URL
           </code>{" "}
-          Neon PostgreSQL di{" "}
+          di{" "}
           <code className="font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded text-slate-700">
             .env.local
           </code>{" "}

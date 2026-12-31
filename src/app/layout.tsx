@@ -7,7 +7,6 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import AppShellChrome from "@/components/AppShellChrome";
-import { isDatabaseConfigured } from "@/lib/db";
 
 const fontDisplay = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -82,15 +81,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const dbReady = isDatabaseConfigured();
-
   return (
     <html
       lang="id"
       className={`${fontDisplay.variable} ${fontSans.variable} ${fontTech.variable} ${fontMono.variable}`}
     >
       <body className="min-h-dvh flex flex-col bg-[#F3EFE6] text-[#0B1626]">
-        <AppShellChrome dbReady={dbReady}>{children}</AppShellChrome>
+        <AppShellChrome>{children}</AppShellChrome>
       </body>
     </html>
   );

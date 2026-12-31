@@ -282,9 +282,9 @@ export default function BpsApiSyncTab({
                   <p className="text-xs opacity-90">
                     Penyimpanan:{" "}
                     {autoResult.dbStatus === "synced"
-                      ? `Neon PostgreSQL (${autoResult.dbUpserted} baris di-upsert)`
+                      ? `Database Server (${autoResult.dbUpserted} baris diperbarui)`
                       : autoResult.dbStatus === "error"
-                      ? `Cache Server & Lokal (Neon error: ${autoResult.dbMessage})`
+                      ? `Cache Server & Lokal (Gagal simpan DB: ${autoResult.dbMessage})`
                       : "Cache Server & Penyimpanan Lokal Aktif"}
                     {autoResult.syncedAt &&
                       ` · Diperbarui ${new Date(autoResult.syncedAt).toLocaleString("id-ID")}`}

@@ -154,15 +154,11 @@ export default function AdminPanelClient() {
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700">
               <UserCircle2 className="size-4 text-[#0F3D6E]" />
               {userEmail}
-              <span
-                className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-tech font-bold ${
-                  authMode === "neon"
-                    ? "bg-teal-50 text-[#0D9488]"
-                    : "bg-amber-50 text-amber-700"
-                }`}
-              >
-                {authMode === "neon" ? "Neon Live" : "Demo"}
-              </span>
+              {authMode === "demo" && (
+                <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-tech font-bold bg-amber-50 text-amber-700">
+                  Demo
+                </span>
+              )}
             </span>
 
             <button
