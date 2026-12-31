@@ -1,0 +1,9 @@
+import { NextResponse } from "next/server";
+import { ADMIN_SESSION_COOKIE, DEMO_ADMIN_COOKIE } from "@/lib/session";
+
+export async function POST() {
+  const res = NextResponse.json({ ok: true });
+  res.cookies.delete(ADMIN_SESSION_COOKIE);
+  res.cookies.delete(DEMO_ADMIN_COOKIE);
+  return res;
+}

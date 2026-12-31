@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getDb, isDatabaseConfigured } from "@/lib/db";
 import {
   JATENG_BENCHMARK,
   KLATEN_PDRB_SEKTOR,
@@ -41,36 +41,46 @@ function mergeJatengBenchmarks(
 export async function GET(req: NextRequest) {
   const forceRefresh = req.nextUrl.searchParams.get("refresh") === "1";
 
-  let mode: "supabase" | "local" = "local";
+  let mode: "neon" | "local" = "local";
   let wilayah: Wilayah[] = MOCK_WILAYAH;
   let indikator: Indikator[] = MOCK_INDIKATOR;
   let nilaiIndikator: NilaiIndikator[] = MOCK_NILAI_INDIKATOR;
 
-  try {
-    const supabase = await createSupabaseServerClient();
-    if (supabase) {
-      const [wRes, iRes, nRes] = await Promise.all([
-        supabase.from("wilayah").select("*").order("kode_bps"),
-        supabase.from("indikator").select("*").order("id"),
-        supabase
-          .from("nilai_indikator")
-          .select("*")
-          .order("tahun", { ascending: false })
-          .order("kode_bps"),
+  if (isDatabaseConfigured()) {
+    try {
+      const sql = getDb();
+      const [wRows, iRows, nRows] = await Promise.all([
+        sql`SELECT kode_bps, nama_wilayah, jenis_wilayah, geojson_key FROM public.wilayah ORDER BY kode_bps ASC`,
+        sql`SELECT id, kode_indikator, nama_indikator, satuan, arah_ideal, deskripsi FROM public.indikator ORDER BY id ASC`,
+        sql`SELECT id, kode_bps, id_indikator, tahun, nilai, sumber, updated_at FROM public.nilai_indikator ORDER BY tahun DESC, kode_bps ASC`,
       ]);
 
-      if (!wRes.error && !iRes.error && !nRes.error) {
-        mode = "supabase";
-        wilayah = (wRes.data as Wilayah[]) ?? MOCK_WILAYAH;
-        indikator = (iRes.data as Indikator[]) ?? MOCK_INDIKATOR;
-        nilaiIndikator = ((nRes.data as NilaiIndikator[]) ?? []).map((r) => ({
-          ...r,
-          nilai: Number(r.nilai),
+      if (wRows.length > 0 && iRows.length > 0) {
+        mode = "neon";
+        wilayah = wRows as unknown as Wilayah[];
+        indikator = (iRows as Array<Record<string, unknown>>).map((row) => ({
+          id: Number(row.id),
+          kode_indikator: String(row.kode_indikator),
+          nama_indikator: String(row.nama_indikator),
+          satuan: String(row.satuan),
+          arah_ideal: row.arah_ideal === "turun" ? "turun" : "naik",
+          deskripsi: String(row.deskripsi ?? ""),
         }));
+        nilaiIndikator = (nRows as Array<Record<string, unknown>>).map(
+          (row) => ({
+            id: Number(row.id),
+            kode_bps: String(row.kode_bps),
+            id_indikator: Number(row.id_indikator),
+            tahun: Number(row.tahun),
+            nilai: Number(row.nilai),
+            sumber: String(row.sumber ?? ""),
+            updated_at: row.updated_at ? String(row.updated_at) : undefined,
+          })
+        );
       }
+    } catch {
+      // Fallback gracefully to embedded official BPS dataset if DB temporarily unreachable
     }
-  } catch {
-    // Fallback to embedded official BPS dataset
   }
 
   // Fast non-blocking live overlay from Web API BPS RI (memory + disk cache <2ms)
@@ -86,7 +96,8 @@ export async function GET(req: NextRequest) {
     klatenDemografi: null,
   };
 
-  const apiKey = process.env.BPS_WEBAPI_KEY?.trim();
+  const apiKey =
+    process.env.BPS_WEBAPI_KEY?.trim() || process.env.BPS_API_KEY?.trim();
   if (apiKey) {
     try {
       const liveRes = forceRefresh

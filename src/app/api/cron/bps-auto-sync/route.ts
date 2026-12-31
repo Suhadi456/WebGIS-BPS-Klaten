@@ -1,26 +1,47 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@supabase/supabase-js";
+import { requireAdminSession } from "@/lib/auth";
 import { fetchAllBpsSoloRaya } from "@/lib/bps-var-map";
+import { getDb, isDatabaseConfigured } from "@/lib/db";
 import { MOCK_INDIKATOR } from "@/lib/mock-data";
-import { normalizeSupabaseUrl } from "@/lib/supabase/config";
 
 export const dynamic = "force-dynamic";
 
 async function runAutoSync(request: NextRequest, isCronGet: boolean) {
-  // Optional Bearer token guard for scheduled Vercel Cron invocations
   const cronSecret = process.env.CRON_SECRET?.trim();
-  if (isCronGet && cronSecret) {
-    const authHeader = request.headers.get("authorization") || "";
-    if (authHeader !== `Bearer ${cronSecret}`) {
+  const authHeader = request.headers.get("authorization") || "";
+  const hasValidCronHeader = Boolean(
+    cronSecret && authHeader === `Bearer ${cronSecret}`
+  );
+
+  if (isCronGet) {
+    if (cronSecret && !hasValidCronHeader) {
       return NextResponse.json(
         { ok: false, error: "Unauthorized cron invocation." },
         { status: 401 }
       );
     }
+  } else {
+    // POST dipicu dari Panel Admin: wajib sesi Admin IPDS (atau Bearer CRON_SECRET)
+    if (!hasValidCronHeader) {
+      const session = await requireAdminSession();
+      if (!session.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Sesi Admin IPDS diperlukan untuk menjalankan sinkronisasi.",
+          },
+          { status: 401 }
+        );
+      }
+    }
   }
 
   const headerKey = request.headers.get("x-bps-api-key")?.trim();
-  const apiKey = headerKey || process.env.BPS_WEBAPI_KEY?.trim() || "";
+  const apiKey =
+    headerKey ||
+    process.env.BPS_WEBAPI_KEY?.trim() ||
+    process.env.BPS_API_KEY?.trim() ||
+    "";
 
   if (!apiKey) {
     return NextResponse.json(
@@ -28,7 +49,7 @@ async function runAutoSync(request: NextRequest, isCronGet: boolean) {
         ok: false,
         needsKey: true,
         error:
-          "BPS_WEBAPI_KEY belum terpasang di environment server (.env.local / Vercel).",
+          "BPS_WEBAPI_KEY / BPS_API_KEY belum terpasang di environment server (.env.local / Vercel).",
       },
       { status: 400 }
     );
@@ -37,36 +58,20 @@ async function runAutoSync(request: NextRequest, isCronGet: boolean) {
   try {
     const bundle = await fetchAllBpsSoloRaya(apiKey, { force: true });
 
-    // Optional automatic upsert into Supabase PostgreSQL when service credentials exist
-    let supabaseUpserted = 0;
-    let supabaseStatus: "synced" | "skipped_no_config" | "error" =
+    let dbUpserted = 0;
+    let dbStatus: "synced" | "skipped_no_config" | "error" =
       "skipped_no_config";
-    let supabaseMessage: string | undefined;
+    let dbMessage: string | undefined;
 
-    const sbUrl = normalizeSupabaseUrl(process.env.NEXT_PUBLIC_SUPABASE_URL);
-    const sbServiceKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-
-    if (
-      sbUrl &&
-      sbServiceKey &&
-      !sbUrl.includes("your-project") &&
-      bundle.records.length > 0
-    ) {
+    if (isDatabaseConfigured() && bundle.records.length > 0) {
       try {
-        const sb = createClient(sbUrl, sbServiceKey, {
-          auth: { persistSession: false, autoRefreshToken: false },
-        });
-
-        const { data: indRows, error: indErr } = await sb
-          .from("indikator")
-          .select("id, kode_indikator");
-
-        if (indErr) throw indErr;
+        const sql = getDb();
+        const indRows = (await sql`
+          SELECT id, kode_indikator FROM public.indikator
+        `) as Array<{ id: number; kode_indikator: string }>;
 
         const idByCode = new Map<string, number>();
-        for (const row of indRows ?? []) {
+        for (const row of indRows) {
           idByCode.set(String(row.kode_indikator), Number(row.id));
         }
 
@@ -85,39 +90,60 @@ async function runAutoSync(request: NextRequest, isCronGet: boolean) {
           .filter((x): x is NonNullable<typeof x> => x !== null);
 
         if (payload.length > 0) {
-          const { error: upErr } = await sb
-            .from("nilai_indikator")
-            .upsert(payload, { onConflict: "kode_bps,id_indikator,tahun" });
-          if (upErr) throw upErr;
-          supabaseUpserted = payload.length;
-          supabaseStatus = "synced";
+          const kodeList = payload.map((p) => p.kode_bps);
+          const indList = payload.map((p) => p.id_indikator);
+          const tahunList = payload.map((p) => p.tahun);
+          const nilaiList = payload.map((p) => p.nilai);
+          const sumberList = payload.map((p) => p.sumber);
 
-          // Record audit trail into sync_logs (non-fatal if table not yet migrated)
+          await sql`
+            INSERT INTO public.nilai_indikator (kode_bps, id_indikator, tahun, nilai, sumber, updated_at)
+            SELECT u.kode_bps, u.id_indikator, u.tahun, u.nilai, u.sumber, NOW()
+            FROM UNNEST(
+              ${kodeList}::text[],
+              ${indList}::int[],
+              ${tahunList}::int[],
+              ${nilaiList}::numeric[],
+              ${sumberList}::text[]
+            ) AS u(kode_bps, id_indikator, tahun, nilai, sumber)
+            ON CONFLICT (kode_bps, id_indikator, tahun)
+            DO UPDATE SET
+              nilai = EXCLUDED.nilai,
+              sumber = EXCLUDED.sumber,
+              updated_at = NOW()
+          `;
+
+          dbUpserted = payload.length;
+          dbStatus = "synced";
+
+          // Catat riwayat ke sync_logs (non-fatal jika tabel belum dibuat)
           const okCount = bundle.perIndicator.filter((p) => p.ok).length;
+          const triggerSource = isCronGet ? "cron" : "admin";
+          const logStatus =
+            okCount === bundle.perIndicator.length ? "ok" : "partial";
+          const notes = `Auto-sync ${okCount}/${bundle.perIndicator.length} indikator Solo Raya & domain 3310`;
           try {
-            await sb.from("sync_logs").insert({
-              trigger_source: isCronGet ? "cron" : "admin",
-              indicators_synced: okCount,
-              total_rows: payload.length,
-              latest_year: bundle.latestYear,
-              status:
-                okCount === bundle.perIndicator.length ? "ok" : "partial",
-              notes: `Auto-sync ${okCount}/${bundle.perIndicator.length} indikator Solo Raya & domain 3310`,
-            });
+            await sql`
+              INSERT INTO public.sync_logs (
+                trigger_source, indicators_synced, total_rows, latest_year, status, notes
+              ) VALUES (
+                ${triggerSource}, ${okCount}, ${payload.length}, ${bundle.latestYear}, ${logStatus}, ${notes}
+              )
+            `;
           } catch {
-            // Ignore if sync_logs table hasn't been created yet
+            // Abaikan jika tabel sync_logs belum dibuat
           }
         }
       } catch (e) {
-        supabaseStatus = "error";
-        supabaseMessage =
+        dbStatus = "error";
+        dbMessage =
           e instanceof Error
             ? e.message
-            : "Gagal upsert ke Supabase (pastikan SUPABASE_SERVICE_ROLE_KEY terisi untuk cron).";
+            : "Gagal menyimpan data ke Neon PostgreSQL.";
       }
     }
 
-    // Map kode_indikator -> local id_indikator for client fallback sync too
+    // Map kode_indikator -> local id_indikator for client demo fallback
     const idByCodeLocal = new Map<string, number>();
     for (const ind of MOCK_INDIKATOR) {
       idByCodeLocal.set(ind.kode_indikator, ind.id);
@@ -149,9 +175,9 @@ async function runAutoSync(request: NextRequest, isCronGet: boolean) {
       indicatorsTotal: bundle.perIndicator.length,
       perIndicator: bundle.perIndicator,
       jatengBenchmarks: bundle.jatengBenchmarks,
-      supabaseStatus,
-      supabaseUpserted,
-      supabaseMessage,
+      dbStatus,
+      dbUpserted,
+      dbMessage,
       records: mappedRecords,
       message: `Sinkronisasi otomatis selesai: ${successCount}/${bundle.perIndicator.length} indikator (${bundle.totalRows} baris Solo Raya, data hingga ${bundle.latestYear ?? "—"}) berhasil ditarik langsung dari Web API BPS RI.`,
     });

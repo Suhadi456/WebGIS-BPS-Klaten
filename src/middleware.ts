@@ -1,66 +1,67 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import {
+  ADMIN_SESSION_COOKIE,
+  DEMO_ADMIN_COOKIE,
+  isDatabaseConfigured,
+  verifyAdminSessionToken,
+} from "@/lib/session";
 
 export async function middleware(request: NextRequest) {
-  const { url, anonKey, isConfigured } = getSupabaseConfig();
+  const { pathname } = request.nextUrl;
 
-  // Mode fallback lokal: izinkan akses langsung ke /admin untuk pratinjau lokal
-  if (!isConfigured || !url || !anonKey) {
+  const isLoginPage = pathname === "/login";
+  const isProtectedAdmin =
+    pathname === "/admin" || pathname.startsWith("/admin/");
+
+  if (!isProtectedAdmin && !isLoginPage) {
     return NextResponse.next();
   }
 
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
+  // =========================================================================
+  // MODE 1: NEON POSTGRESQL LIVE (COOKIE DEMO DIABAIKAN TOTAL)
+  // =========================================================================
+  if (isDatabaseConfigured()) {
+    const token = request.cookies.get(ADMIN_SESSION_COOKIE)?.value ?? "";
+    const session = await verifyAdminSessionToken(token);
 
-  const supabase = createServerClient(url, anonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(
-        cookiesToSet: Array<{
-          name: string;
-          value: string;
-          options?: CookieOptions;
-        }>
-      ) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        response = NextResponse.next({
-          request,
-        });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
+    if (!session && isProtectedAdmin) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.searchParams.set("next", pathname);
+      return NextResponse.redirect(loginUrl);
+    }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    if (session && isLoginPage) {
+      const adminUrl = request.nextUrl.clone();
+      adminUrl.pathname = "/admin";
+      adminUrl.search = "";
+      return NextResponse.redirect(adminUrl);
+    }
 
-  const pathname = request.nextUrl.pathname;
+    return NextResponse.next();
+  }
 
-  if (pathname.startsWith("/admin") && !user) {
+  // =========================================================================
+  // MODE 2: DEMO LOKAL (HANYA AKTIF BILA DATABASE_URL BELUM DIKONFIGURASI)
+  // =========================================================================
+  const hasDemoSession =
+    request.cookies.get(DEMO_ADMIN_COOKIE)?.value === "active";
+
+  if (!hasDemoSession && isProtectedAdmin) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (pathname === "/login" && user) {
+  if (hasDemoSession && isLoginPage) {
     const adminUrl = request.nextUrl.clone();
     adminUrl.pathname = "/admin";
+    adminUrl.search = "";
     return NextResponse.redirect(adminUrl);
   }
 
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {

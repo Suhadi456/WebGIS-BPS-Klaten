@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getDb, isDatabaseConfigured } from "@/lib/db";
 import { MOCK_LOKASI_POTENSI } from "@/lib/mock-data";
-import type { LokasiPotensi } from "@/types/database";
+import type { KategoriLokasi, LokasiPotensi } from "@/types/database";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -10,28 +12,36 @@ export async function GET(request: NextRequest) {
   const query = searchParams.get("q")?.trim().toLowerCase();
   const format = searchParams.get("format");
 
-  let mode: "supabase" | "local" = "local";
+  let mode: "neon" | "local" = "local";
   let lokasi: LokasiPotensi[] = MOCK_LOKASI_POTENSI;
 
-  try {
-    const supabase = await createSupabaseServerClient();
-    if (supabase) {
-      const { data, error } = await supabase
-        .from("lokasi_potensi")
-        .select("*")
-        .order("nama_lokasi");
+  if (isDatabaseConfigured()) {
+    try {
+      const sql = getDb();
+      const rows = (await sql`
+        SELECT id, nama_lokasi, kategori, kecamatan, alamat, latitude, longitude, deskripsi, sumber, updated_at
+        FROM public.lokasi_potensi
+        ORDER BY nama_lokasi ASC
+      `) as Array<Record<string, unknown>>;
 
-      if (!error && data) {
-        mode = "supabase";
-        lokasi = (data as LokasiPotensi[]).map((item) => ({
-          ...item,
+      if (rows.length > 0) {
+        mode = "neon";
+        lokasi = rows.map((item) => ({
+          id: Number(item.id),
+          nama_lokasi: String(item.nama_lokasi),
+          kategori: item.kategori as KategoriLokasi,
+          kecamatan: String(item.kecamatan),
+          alamat: String(item.alamat ?? ""),
           latitude: Number(item.latitude),
           longitude: Number(item.longitude),
+          deskripsi: String(item.deskripsi ?? ""),
+          sumber: String(item.sumber ?? ""),
+          updated_at: item.updated_at ? String(item.updated_at) : undefined,
         }));
       }
+    } catch {
+      // Keep local official dataset on transient DB error
     }
-  } catch {
-    // Keep local official dataset
   }
 
   const filtered = lokasi.filter((loc) => {
@@ -40,7 +50,8 @@ export async function GET(request: NextRequest) {
       return false;
     }
     if (query) {
-      const hay = `${loc.nama_lokasi} ${loc.kecamatan} ${loc.alamat} ${loc.deskripsi}`.toLowerCase();
+      const hay =
+        `${loc.nama_lokasi} ${loc.kecamatan} ${loc.alamat} ${loc.deskripsi}`.toLowerCase();
       if (!hay.includes(query)) return false;
     }
     return true;
@@ -70,7 +81,8 @@ export async function GET(request: NextRequest) {
       },
       {
         headers: {
-          "Content-Disposition": 'inline; filename="lokasi-ekonomi-klaten.geojson"',
+          "Content-Disposition":
+            'inline; filename="lokasi-ekonomi-klaten.geojson"',
         },
       }
     );

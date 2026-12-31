@@ -15,7 +15,7 @@ export default function DataModeBanner({
 }: DataModeBannerProps) {
   const [dismissed, setDismissed] = useState(false);
 
-  if (mode === "supabase" || dismissed) return null;
+  if (mode === "neon" || dismissed) return null;
 
   return (
     <div
@@ -26,14 +26,18 @@ export default function DataModeBanner({
       <div className="flex items-center gap-2.5 min-w-0">
         <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold shrink-0">
           <Info className="size-3.5 text-amber-600" />
-          Mode Lokal
+          Mode Demo Lokal
         </span>
         <p className="truncate sm:whitespace-normal">
-          Menampilkan data simulasi 2022–2025. Isi variabel Supabase di{" "}
+          Menampilkan data lokal bawaan. Isi{" "}
+          <code className="font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded text-slate-700">
+            DATABASE_URL
+          </code>{" "}
+          Neon PostgreSQL di{" "}
           <code className="font-mono text-[11px] bg-slate-100 px-1 py-0.5 rounded text-slate-700">
             .env.local
           </code>{" "}
-          untuk koneksi database resmi.
+          untuk penyimpanan permanen.
         </p>
       </div>
       <button

@@ -61,9 +61,9 @@ interface AutoSyncResponse {
   indicatorsSynced?: number;
   indicatorsTotal?: number;
   perIndicator?: BpsIndicatorSyncStatus[];
-  supabaseStatus?: "synced" | "skipped_no_config" | "error";
-  supabaseUpserted?: number;
-  supabaseMessage?: string;
+  dbStatus?: "synced" | "skipped_no_config" | "error";
+  dbUpserted?: number;
+  dbMessage?: string;
   records?: Array<{
     kode_bps: string;
     id_indikator: number;
@@ -123,8 +123,8 @@ export default function BpsApiSyncTab({
       });
       const data = (await res.json()) as AutoSyncResponse;
 
-      // In local fallback mode, also persist pulled records to localStorage so charts/tables reflect them
-      if (data.ok && data.records && data.records.length > 0 && data.supabaseStatus !== "synced") {
+      // In local demo mode, also persist pulled records to localStorage so charts/tables reflect them
+      if (data.ok && data.records && data.records.length > 0 && data.dbStatus !== "synced") {
         await bulkUpsertNilaiIndikator(data.records);
       }
       if (data.ok) {
@@ -281,10 +281,10 @@ export default function BpsApiSyncTab({
                 {autoResult.ok && (
                   <p className="text-xs opacity-90">
                     Penyimpanan:{" "}
-                    {autoResult.supabaseStatus === "synced"
-                      ? `Supabase PostgreSQL (${autoResult.supabaseUpserted} baris di-upsert)`
-                      : autoResult.supabaseStatus === "error"
-                      ? `Cache Server & Lokal (Supabase error: ${autoResult.supabaseMessage})`
+                    {autoResult.dbStatus === "synced"
+                      ? `Neon PostgreSQL (${autoResult.dbUpserted} baris di-upsert)`
+                      : autoResult.dbStatus === "error"
+                      ? `Cache Server & Lokal (Neon error: ${autoResult.dbMessage})`
                       : "Cache Server & Penyimpanan Lokal Aktif"}
                     {autoResult.syncedAt &&
                       ` · Diperbarui ${new Date(autoResult.syncedAt).toLocaleString("id-ID")}`}

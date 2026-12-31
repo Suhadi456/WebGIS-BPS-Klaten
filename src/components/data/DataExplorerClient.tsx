@@ -1238,14 +1238,14 @@ export default function DataExplorerClient() {
                         </td>
                         <td className="py-2.5 px-4">
                           <div className="flex items-center justify-end gap-2.5">
-                            <div className="hidden sm:block w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div className="hidden sm:block w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden shrink-0">
                               <div
                                 className={`h-full rounded-full ${barBg}`}
-                                style={{ width: `${densityPct}%` }}
+                                style={{ width: `${Math.max(8, densityPct)}%` }}
                               />
                             </div>
                             <span
-                              className={`font-tech font-extrabold tabular-nums ${textCls}`}
+                              className={`w-12 text-right shrink-0 font-tech font-extrabold tabular-nums ${textCls}`}
                             >
                               {k.kepadatan.toLocaleString("id-ID")}
                             </span>

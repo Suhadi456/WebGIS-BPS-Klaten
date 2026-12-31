@@ -119,11 +119,13 @@ function extractSoloRayaRecords(
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
 
-  // Safe status check: tells UI whether server .env.local has BPS_WEBAPI_KEY without exposing it
+  // Safe status check: tells UI whether server .env.local has BPS_WEBAPI_KEY / BPS_API_KEY without exposing it
   if (searchParams.get("status") === "1") {
     return NextResponse.json({
       ok: true,
-      hasServerKey: Boolean(process.env.BPS_WEBAPI_KEY?.trim()),
+      hasServerKey: Boolean(
+        process.env.BPS_WEBAPI_KEY?.trim() || process.env.BPS_API_KEY?.trim()
+      ),
     });
   }
 
@@ -135,7 +137,11 @@ export async function GET(request: NextRequest) {
   const keyword = searchParams.get("keyword")?.trim() || "";
 
   const headerKey = request.headers.get("x-bps-api-key")?.trim();
-  const apiKey = headerKey || process.env.BPS_WEBAPI_KEY?.trim() || "";
+  const apiKey =
+    headerKey ||
+    process.env.BPS_WEBAPI_KEY?.trim() ||
+    process.env.BPS_API_KEY?.trim() ||
+    "";
 
   if (!ALLOWED_DOMAINS.has(domain)) {
     return NextResponse.json(

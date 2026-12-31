@@ -7,7 +7,7 @@ import { motion, useScroll, useSpring } from "framer-motion";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 
 interface NavbarProps {
-  supabaseReady: boolean;
+  dbReady: boolean;
 }
 
 const NAV_ITEMS = [
@@ -17,7 +17,7 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Admin IPDS" },
 ];
 
-export default function Navbar({ supabaseReady }: NavbarProps) {
+export default function Navbar({ dbReady }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [hoveredHref, setHoveredHref] = useState<string | null>(null);
@@ -152,18 +152,18 @@ export default function Navbar({ supabaseReady }: NavbarProps) {
           <div className="flex items-center gap-2">
             <span
               title={
-                supabaseReady
-                  ? "Terhubung ke Supabase PostgreSQL"
-                  : "Dataset Resmi BPS & Auto-Sync Web API"
+                dbReady
+                  ? "Terhubung ke Neon PostgreSQL"
+                  : "Mode Demo Lokal & Auto-Sync Web API BPS"
               }
               className="hidden xl:inline-flex items-center gap-1.5 font-tech text-[11px] font-semibold text-slate-500 px-2"
             >
               <span
                 className={`size-2 rounded-full ${
-                  supabaseReady ? "bg-[#0D9488]" : "bg-[#0284C7]"
+                  dbReady ? "bg-[#0D9488]" : "bg-[#0284C7]"
                 }`}
               />
-              {supabaseReady ? "LIVE DB" : "BPS 3310"}
+              {dbReady ? "NEON LIVE" : "BPS 3310"}
             </span>
 
             <Link

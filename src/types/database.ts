@@ -11,7 +11,7 @@ export type KategoriLokasi =
   | "Pasar/Perdagangan"
   | "Sentra UMKM/Industri";
 
-export type DataSourceMode = "supabase" | "local";
+export type DataSourceMode = "neon" | "local";
 
 export interface Wilayah {
   kode_bps: string;

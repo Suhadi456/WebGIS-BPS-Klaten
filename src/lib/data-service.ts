@@ -1,10 +1,8 @@
 import type {
   DashboardDataset,
-  Indikator,
   LokasiDataset,
   LokasiPotensi,
   NilaiIndikator,
-  Wilayah,
 } from "@/types/database";
 import {
   JATENG_BENCHMARK,
@@ -13,8 +11,6 @@ import {
   MOCK_NILAI_INDIKATOR,
   MOCK_WILAYAH,
 } from "./mock-data";
-import { createSupabaseBrowserClient } from "./supabase/client";
-import { isSupabaseConfigured } from "./supabase/config";
 
 const LOCAL_NILAI_KEY = "bps_klaten_local_nilai_v4";
 const LOCAL_LOKASI_KEY = "bps_klaten_local_lokasi_v4";
@@ -122,13 +118,15 @@ export async function fetchDashboardDataset(options?: {
     return clientDashboardCache.data;
   }
 
-  if (typeof window !== "undefined" && !options?.force && clientDashboardInFlight) {
+  if (
+    typeof window !== "undefined" &&
+    !options?.force &&
+    clientDashboardInFlight
+  ) {
     return clientDashboardInFlight;
   }
 
   const run = async (): Promise<DashboardDataset> => {
-    // Always try server-side /api/dashboard first so live BPS Web API auto-sync
-    // (cached in server memory + disk) and Supabase PostgreSQL work without exposing keys!
     if (typeof window !== "undefined") {
       try {
         const endpoint = options?.force
@@ -139,7 +137,7 @@ export async function fetchDashboardDataset(options?: {
         });
         if (res.ok) {
           let apiData = (await res.json()) as DashboardDataset;
-          if (apiData.mode !== "supabase") {
+          if (apiData.mode !== "neon") {
             const localEdits = readLocalStorage<NilaiIndikator[] | null>(
               LOCAL_NILAI_KEY,
               null
@@ -165,7 +163,6 @@ export async function fetchDashboardDataset(options?: {
             }
           }
 
-          // If server is still warming up cold BPS live sync in background, keep short TTL
           const ttl = apiData.bpsLiveMeta?.syncing ? 2500 : CLIENT_CACHE_TTL_MS;
           clientDashboardCache = {
             data: apiData,
@@ -174,42 +171,7 @@ export async function fetchDashboardDataset(options?: {
           return apiData;
         }
       } catch {
-        // Fall through to direct Supabase / local mock fallback
-      }
-    }
-
-    if (isSupabaseConfigured()) {
-      const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        const [wRes, iRes, nRes] = await Promise.all([
-          supabase.from("wilayah").select("*").order("kode_bps"),
-          supabase.from("indikator").select("*").order("id"),
-          supabase
-            .from("nilai_indikator")
-            .select("*")
-            .order("tahun", { ascending: false })
-            .order("kode_bps"),
-        ]);
-
-        if (!wRes.error && !iRes.error && !nRes.error) {
-          const result: DashboardDataset = {
-            wilayah: (wRes.data as Wilayah[]) ?? [],
-            indikator: (iRes.data as Indikator[]) ?? [],
-            nilaiIndikator: ((nRes.data as NilaiIndikator[]) ?? []).map(
-              (row) => ({
-                ...row,
-                nilai: Number(row.nilai),
-              })
-            ),
-            jatengBenchmark: JATENG_BENCHMARK,
-            mode: "supabase",
-          };
-          clientDashboardCache = {
-            data: result,
-            expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
-          };
-          return result;
-        }
+        // Fall through to local mock fallback
       }
     }
 
@@ -261,29 +223,30 @@ export async function fetchLokasiDataset(options?: {
   }
 
   const run = async (): Promise<LokasiDataset> => {
-    if (isSupabaseConfigured()) {
-      const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        const { data, error } = await supabase
-          .from("lokasi_potensi")
-          .select("*")
-          .order("nama_lokasi");
-
-        if (!error && data) {
-          const result: LokasiDataset = {
-            lokasi: (data as LokasiPotensi[]).map((item) => ({
-              ...item,
-              latitude: Number(item.latitude),
-              longitude: Number(item.longitude),
-            })),
-            mode: "supabase",
+    if (typeof window !== "undefined") {
+      try {
+        const res = await fetch("/api/lokasi", {
+          cache: options?.force ? "no-store" : "default",
+        });
+        if (res.ok) {
+          const apiData = (await res.json()) as {
+            mode: "neon" | "local";
+            lokasi: LokasiPotensi[];
           };
-          clientLokasiCache = {
-            data: result,
-            expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
-          };
-          return result;
+          if (apiData.mode === "neon") {
+            const result: LokasiDataset = {
+              lokasi: apiData.lokasi,
+              mode: "neon",
+            };
+            clientLokasiCache = {
+              data: result,
+              expiresAt: Date.now() + CLIENT_CACHE_TTL_MS,
+            };
+            return result;
+          }
         }
+      } catch {
+        // Fall through to local dataset
       }
     }
 
@@ -321,26 +284,37 @@ export type NilaiUpsertPayload = Omit<NilaiIndikator, "id" | "updated_at"> & {
 export async function upsertNilaiIndikator(
   payload: NilaiUpsertPayload
 ): Promise<{ ok: boolean; error?: string }> {
-  if (isSupabaseConfigured()) {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { error } = await supabase.from("nilai_indikator").upsert(
-        {
-          kode_bps: payload.kode_bps,
-          id_indikator: payload.id_indikator,
-          tahun: payload.tahun,
-          nilai: payload.nilai,
-          sumber: payload.sumber,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "kode_bps,id_indikator,tahun" }
-      );
-      if (error) return { ok: false, error: error.message };
+  try {
+    const res = await fetch("/api/admin/nilai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      mode?: "neon" | "demo";
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        error: data.error ?? "Gagal menyimpan nilai indikator.",
+      };
+    }
+
+    if (data.mode === "neon") {
       invalidateClientDataCache();
       return { ok: true };
     }
+  } catch {
+    return {
+      ok: false,
+      error: "Gagal menghubungi server API admin.",
+    };
   }
 
+  // Mode Demo Lokal: simpan perubahan ke localStorage browser
   const existing = readLocalStorage<NilaiIndikator[]>(
     LOCAL_NILAI_KEY,
     MOCK_NILAI_INDIKATOR
@@ -389,26 +363,40 @@ export async function bulkUpsertNilaiIndikator(
     return { ok: false, count: 0, error: "Tidak ada baris data yang valid." };
   }
 
-  if (isSupabaseConfigured()) {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { error } = await supabase.from("nilai_indikator").upsert(
-        rows.map((r) => ({
-          kode_bps: r.kode_bps,
-          id_indikator: r.id_indikator,
-          tahun: r.tahun,
-          nilai: r.nilai,
-          sumber: r.sumber,
-          updated_at: new Date().toISOString(),
-        })),
-        { onConflict: "kode_bps,id_indikator,tahun" }
-      );
-      if (error) return { ok: false, count: 0, error: error.message };
-      invalidateClientDataCache();
-      return { ok: true, count: rows.length };
+  try {
+    const res = await fetch("/api/admin/nilai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rows }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      mode?: "neon" | "demo";
+      count?: number;
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        count: 0,
+        error: data.error ?? "Gagal mengimpor nilai indikator.",
+      };
     }
+
+    if (data.mode === "neon") {
+      invalidateClientDataCache();
+      return { ok: true, count: data.count ?? rows.length };
+    }
+  } catch {
+    return {
+      ok: false,
+      count: 0,
+      error: "Gagal menghubungi server API admin.",
+    };
   }
 
+  // Mode Demo Lokal: simpan ke localStorage
   const existing = readLocalStorage<NilaiIndikator[]>(
     LOCAL_NILAI_KEY,
     MOCK_NILAI_INDIKATOR
@@ -450,17 +438,29 @@ export async function bulkUpsertNilaiIndikator(
 export async function deleteNilaiIndikator(
   id: number
 ): Promise<{ ok: boolean; error?: string }> {
-  if (isSupabaseConfigured()) {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { error } = await supabase
-        .from("nilai_indikator")
-        .delete()
-        .eq("id", id);
-      if (error) return { ok: false, error: error.message };
+  try {
+    const res = await fetch(`/api/admin/nilai?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      mode?: "neon" | "demo";
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        error: data.error ?? "Gagal menghapus nilai indikator.",
+      };
+    }
+
+    if (data.mode === "neon") {
       invalidateClientDataCache();
       return { ok: true };
     }
+  } catch {
+    return { ok: false, error: "Gagal menghubungi server API admin." };
   }
 
   const existing = readLocalStorage<NilaiIndikator[]>(
@@ -482,43 +482,31 @@ export type LokasiUpsertPayload = Omit<LokasiPotensi, "id" | "updated_at"> & {
 export async function saveLokasiPotensi(
   payload: LokasiUpsertPayload
 ): Promise<{ ok: boolean; error?: string }> {
-  if (isSupabaseConfigured()) {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      if (payload.id) {
-        const { error } = await supabase
-          .from("lokasi_potensi")
-          .update({
-            nama_lokasi: payload.nama_lokasi,
-            kategori: payload.kategori,
-            kecamatan: payload.kecamatan,
-            alamat: payload.alamat,
-            latitude: payload.latitude,
-            longitude: payload.longitude,
-            deskripsi: payload.deskripsi,
-            sumber: payload.sumber,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", payload.id);
-        if (error) return { ok: false, error: error.message };
-        invalidateClientDataCache();
-        return { ok: true };
-      } else {
-        const { error } = await supabase.from("lokasi_potensi").insert({
-          nama_lokasi: payload.nama_lokasi,
-          kategori: payload.kategori,
-          kecamatan: payload.kecamatan,
-          alamat: payload.alamat,
-          latitude: payload.latitude,
-          longitude: payload.longitude,
-          deskripsi: payload.deskripsi,
-          sumber: payload.sumber,
-        });
-        if (error) return { ok: false, error: error.message };
-        invalidateClientDataCache();
-        return { ok: true };
-      }
+  try {
+    const res = await fetch("/api/admin/lokasi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      mode?: "neon" | "demo";
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        error: data.error ?? "Gagal menyimpan titik lokasi.",
+      };
     }
+
+    if (data.mode === "neon") {
+      invalidateClientDataCache();
+      return { ok: true };
+    }
+  } catch {
+    return { ok: false, error: "Gagal menghubungi server API admin." };
   }
 
   const existing = readLocalStorage<LokasiPotensi[]>(
@@ -564,25 +552,37 @@ export async function bulkUpsertLokasiPotensi(
     return { ok: false, count: 0, error: "Tidak ada baris lokasi yang valid." };
   }
 
-  if (isSupabaseConfigured()) {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { error } = await supabase.from("lokasi_potensi").insert(
-        rows.map((r) => ({
-          nama_lokasi: r.nama_lokasi,
-          kategori: r.kategori,
-          kecamatan: r.kecamatan,
-          alamat: r.alamat,
-          latitude: r.latitude,
-          longitude: r.longitude,
-          deskripsi: r.deskripsi,
-          sumber: r.sumber,
-        }))
-      );
-      if (error) return { ok: false, count: 0, error: error.message };
-      invalidateClientDataCache();
-      return { ok: true, count: rows.length };
+  try {
+    const res = await fetch("/api/admin/lokasi", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rows }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      mode?: "neon" | "demo";
+      count?: number;
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        count: 0,
+        error: data.error ?? "Gagal mengimpor titik lokasi.",
+      };
     }
+
+    if (data.mode === "neon") {
+      invalidateClientDataCache();
+      return { ok: true, count: data.count ?? rows.length };
+    }
+  } catch {
+    return {
+      ok: false,
+      count: 0,
+      error: "Gagal menghubungi server API admin.",
+    };
   }
 
   const existing = readLocalStorage<LokasiPotensi[]>(
@@ -628,17 +628,29 @@ export async function bulkUpsertLokasiPotensi(
 export async function deleteLokasiPotensi(
   id: number
 ): Promise<{ ok: boolean; error?: string }> {
-  if (isSupabaseConfigured()) {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) {
-      const { error } = await supabase
-        .from("lokasi_potensi")
-        .delete()
-        .eq("id", id);
-      if (error) return { ok: false, error: error.message };
+  try {
+    const res = await fetch(`/api/admin/lokasi?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      mode?: "neon" | "demo";
+      error?: string;
+    };
+
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        error: data.error ?? "Gagal menghapus lokasi.",
+      };
+    }
+
+    if (data.mode === "neon") {
       invalidateClientDataCache();
       return { ok: true };
     }
+  } catch {
+    return { ok: false, error: "Gagal menghubungi server API admin." };
   }
 
   const existing = readLocalStorage<LokasiPotensi[]>(

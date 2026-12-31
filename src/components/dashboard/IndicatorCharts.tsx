@@ -409,6 +409,72 @@ export function PdrbSectorCard({ sectors }: { sectors: PdrbSektorItem[] }) {
 /* ============================================================================
    4. SCATTER KUADRAN SOLO RAYA (IPM × Kemiskinan)
    ============================================================================ */
+interface QuadrantLabelProps {
+  x?: number | string;
+  y?: number | string;
+  index?: number;
+  points: QuadrantPoint[];
+}
+
+function renderQuadrantLabel({ x, y, index, points }: QuadrantLabelProps) {
+  if (index === undefined || x === undefined || y === undefined) return null;
+  const pt = points[index];
+  if (!pt) return null;
+
+  const cx = Number(x);
+  const cy = Number(y);
+  if (Number.isNaN(cx) || Number.isNaN(cy)) return null;
+
+  // Offset label position cleanly so adjacent points (Boyolali, Karanganyar) & right edge (Surakarta) never collide
+  const isRightEdge = pt.kode_bps === "3372";
+  const placeBelow = pt.kode_bps === "3309" || pt.kode_bps === "3313";
+  const labelY = pt.isKlaten ? cy - 16 : placeBelow ? cy + 19 : cy - 11;
+  const textAnchor = isRightEdge ? "end" : "middle";
+  const labelX = isRightEdge ? cx + 8 : cx;
+
+  if (pt.isKlaten) {
+    return (
+      <g pointerEvents="none">
+        <rect
+          x={cx - 32}
+          y={labelY - 12}
+          width={64}
+          height={17}
+          rx={5}
+          fill="#DC2626"
+          stroke="none"
+        />
+        <text
+          x={cx}
+          y={labelY}
+          textAnchor="middle"
+          fill="#FFFFFF"
+          stroke="none"
+          fontSize={10}
+          fontWeight={800}
+        >
+          {pt.nama}
+        </text>
+      </g>
+    );
+  }
+
+  return (
+    <text
+      x={labelX}
+      y={labelY}
+      textAnchor={textAnchor}
+      fill="#1E293B"
+      stroke="none"
+      fontSize={10.5}
+      fontWeight={700}
+      pointerEvents="none"
+    >
+      {pt.nama}
+    </text>
+  );
+}
+
 export function IpmPovertyQuadrantCard({
   points,
   tahun,
@@ -428,24 +494,29 @@ export function IpmPovertyQuadrantCard({
   return (
     <div className="hud-frame text-[#F7941D] h-full">
       <div className="hud-corners bg-white/95 backdrop-blur-xs border border-slate-900/10 p-6 h-full flex flex-col justify-between shadow-xs">
-        <div className="flex items-baseline justify-between gap-2 mb-3">
-          <h3 className="font-display text-lg font-extrabold text-[#081421]">
-            Kuadran IPM × Kemiskinan
-          </h3>
-          <span className="font-tech text-[11px] font-bold text-slate-500">
-            {tahun}
-          </span>
+        <div className="mb-3 space-y-0.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-lg font-extrabold text-[#081421]">
+              Kuadran IPM × Kemiskinan
+            </h3>
+            <span className="font-tech text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums">
+              Tahun {tahun}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            Peta posisi 7 wilayah Solo Raya pada 2 indikator kunci (IPM &amp; Kemiskinan) — tetap, hanya berubah saat tahun berganti.
+          </p>
         </div>
 
         <div className="h-[285px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <ScatterChart margin={{ top: 18, right: 28, left: -10, bottom: 8 }}>
+            <ScatterChart margin={{ top: 28, right: 24, left: -10, bottom: 8 }}>
               <CartesianGrid stroke="#E2E8F0" strokeDasharray="2 4" />
               <XAxis
                 type="number"
                 dataKey="ipm"
                 name="IPM"
-                domain={["dataMin - 1.2", "dataMax + 1.5"]}
+                domain={["dataMin - 1.4", "dataMax + 1.4"]}
                 tick={{ fontSize: 11, fill: "#64748B" }}
                 axisLine={false}
                 tickLine={false}
@@ -455,12 +526,12 @@ export function IpmPovertyQuadrantCard({
                 dataKey="kemiskinan"
                 name="Kemiskinan"
                 unit="%"
-                domain={["dataMin - 1", "dataMax + 1"]}
+                domain={["dataMin - 1", "dataMax + 1.2"]}
                 tick={{ fontSize: 11, fill: "#64748B" }}
                 axisLine={false}
                 tickLine={false}
               />
-              <ZAxis range={[120, 240]} />
+              <ZAxis range={[130, 220]} />
               <ReferenceLine x={avgIpm} stroke="#94A3B8" strokeDasharray="3 3" />
               <ReferenceLine y={avgPov} stroke="#94A3B8" strokeDasharray="3 3" />
               <Tooltip
@@ -472,28 +543,39 @@ export function IpmPovertyQuadrantCard({
                     <div className="bg-white border border-slate-200 rounded-xl shadow-md px-3 py-2 text-xs">
                       <p className="font-bold text-[#081421]">{d.nama}</p>
                       <p className="text-slate-600 mt-1 font-tech tabular-nums">
-                        IPM: <strong className="text-[#005BAA]">{formatAngka(d.ipm, 2)}</strong> · Miskin:{" "}
-                        <strong className="text-rose-600">{formatAngka(d.kemiskinan, 2)}%</strong>
+                        IPM:{" "}
+                        <strong className="text-[#005BAA]">
+                          {formatAngka(d.ipm, 2)}
+                        </strong>{" "}
+                        · Miskin:{" "}
+                        <strong className="text-rose-600">
+                          {formatAngka(d.kemiskinan, 2)}%
+                        </strong>
                       </p>
                     </div>
                   );
                 }}
               />
-              <Scatter data={points}>
+              <Scatter data={points} isAnimationActive={false}>
                 {points.map((pt) => (
                   <Cell
                     key={pt.kode_bps}
                     fill={pt.isKlaten ? "#DC2626" : "#005BAA"}
-                    fillOpacity={pt.isKlaten ? 1 : 0.78}
+                    fillOpacity={pt.isKlaten ? 1 : 0.85}
                     stroke={pt.isKlaten ? "#F7941D" : "#FFFFFF"}
-                    strokeWidth={pt.isKlaten ? 3 : 1.5}
+                    strokeWidth={pt.isKlaten ? 2.5 : 1.5}
                   />
                 ))}
                 <LabelList
                   dataKey="nama"
-                  position="top"
-                  offset={8}
-                  style={{ fontSize: 10.5, fontWeight: 700, fill: "#334155" }}
+                  content={(props) =>
+                    renderQuadrantLabel({
+                      x: props.x,
+                      y: props.y,
+                      index: props.index,
+                      points,
+                    })
+                  }
                 />
               </Scatter>
             </ScatterChart>
@@ -503,7 +585,9 @@ export function IpmPovertyQuadrantCard({
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-tech text-slate-500 pt-2 border-t border-slate-100">
           <span>X: IPM · Y: Kemiskinan (%) · Garis putus: rerata Solo Raya</span>
           <div className="flex items-center gap-3">
-            <span className="text-emerald-700 font-semibold">↘ Ideal (IPM tinggi, miskin rendah)</span>
+            <span className="text-emerald-700 font-semibold">
+              ↘ Ideal (IPM tinggi, miskin rendah)
+            </span>
             <span className="font-bold text-rose-600">● Kab. Klaten</span>
           </div>
         </div>

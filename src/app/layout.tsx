@@ -7,7 +7,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import AppShellChrome from "@/components/AppShellChrome";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { isDatabaseConfigured } from "@/lib/db";
 
 const fontDisplay = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -82,7 +82,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const supabaseReady = isSupabaseConfigured();
+  const dbReady = isDatabaseConfigured();
 
   return (
     <html
@@ -90,7 +90,7 @@ export default function RootLayout({
       className={`${fontDisplay.variable} ${fontSans.variable} ${fontTech.variable} ${fontMono.variable}`}
     >
       <body className="min-h-dvh flex flex-col bg-[#F3EFE6] text-[#0B1626]">
-        <AppShellChrome supabaseReady={supabaseReady}>{children}</AppShellChrome>
+        <AppShellChrome dbReady={dbReady}>{children}</AppShellChrome>
       </body>
     </html>
   );

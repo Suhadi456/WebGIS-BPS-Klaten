@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getDb, isDatabaseConfigured } from "@/lib/db";
 import { getBpsSoloRayaFast } from "@/lib/bps-var-map";
 import { KLATEN_KECAMATAN_STATS, MOCK_LOKASI_POTENSI } from "@/lib/mock-data";
 import type { LokasiPotensi } from "@/types/database";
@@ -7,29 +7,31 @@ import type { LokasiPotensi } from "@/types/database";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  let mode: "supabase" | "local" = "local";
+  let mode: "neon" | "local" = "local";
   let lokasiList: Array<Pick<LokasiPotensi, "kecamatan" | "kategori">> =
     MOCK_LOKASI_POTENSI;
 
-  // Read live lokasi_potensi counts from Supabase when connected
-  try {
-    const supabase = await createSupabaseServerClient();
-    if (supabase) {
-      const { data, error } = await supabase
-        .from("lokasi_potensi")
-        .select("kecamatan, kategori");
-      if (!error && data && data.length > 0) {
-        mode = "supabase";
-        lokasiList = data as Array<Pick<LokasiPotensi, "kecamatan" | "kategori">>;
+  // Read live lokasi_potensi counts from Neon PostgreSQL when connected
+  if (isDatabaseConfigured()) {
+    try {
+      const sql = getDb();
+      const rows = (await sql`
+        SELECT kecamatan, kategori
+        FROM public.lokasi_potensi
+      `) as Array<Pick<LokasiPotensi, "kecamatan" | "kategori">>;
+      if (rows.length > 0) {
+        mode = "neon";
+        lokasiList = rows;
       }
+    } catch {
+      // Fallback to embedded dataset
     }
-  } catch {
-    // Fallback to embedded dataset
   }
 
   // Attach cached live Kabupaten Klaten macro demography from domain 3310 (if available)
   let klatenDemografiLive = null;
-  const apiKey = process.env.BPS_WEBAPI_KEY?.trim();
+  const apiKey =
+    process.env.BPS_WEBAPI_KEY?.trim() || process.env.BPS_API_KEY?.trim();
   if (apiKey) {
     try {
       const liveRes = await getBpsSoloRayaFast(apiKey, 1200);

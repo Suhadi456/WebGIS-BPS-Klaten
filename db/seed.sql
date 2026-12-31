@@ -1,5 +1,5 @@
 -- ============================================================================
--- SEED DATA RESMI SUPABASE (2021–2025 & 292 TITIK 26 KECAMATAN KLATEN)
+-- SEED DATA RESMI NEON POSTGRESQL (2021–2025 & 292 TITIK 26 KECAMATAN KLATEN)
 -- WebGIS Pemetaan Ekonomi Klaten & Indikator Strategis Solo Raya
 -- Sumber: Publikasi BPS Provinsi Jawa Tengah, Disbudporapar, & DKUKMP Klaten
 -- ============================================================================
